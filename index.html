@@ -1,0 +1,201 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Control Corsa</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1f2a37">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--r:#c62828;--b:#1565c0;--g:#2e7d32;--y:#f9a825;--n:#6b7785;--ink:#1b2430;--bg:#eceff2}
+*{box-sizing:border-box}body{margin:0;font:17px/1.35 system-ui,Roboto,sans-serif;color:var(--ink);background:var(--bg);padding-bottom:78px}
+header{background:#1f2a37;color:#fff;padding:12px 14px;font-weight:700;font-size:18px}
+main{max-width:760px;margin:0 auto;padding:12px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#1f2a37;z-index:5}
+nav button{flex:1;background:none;border:0;color:#b9c3ce;padding:14px 2px;font:600 12px system-ui}nav .on{color:#fff;box-shadow:inset 0 3px #f9a825}
+h2{margin:18px 0 8px;font-size:19px}label{display:block;font-weight:600;margin:10px 0 3px;font-size:15px}
+input,select,textarea{width:100%;font:inherit;padding:12px;border:2px solid #b8c1cb;border-radius:8px;background:#fff}
+button.bt{display:block;width:100%;min-height:54px;margin:8px 0;border:0;border-radius:10px;font:700 17px system-ui;color:#fff;background:#1f2a37}
+button.bt.r{background:var(--r)}button.bt.b{background:var(--b)}button.bt.g{background:var(--g)}button.bt.x{background:#fff;color:var(--ink);border:2px solid #b8c1cb}
+.big{min-height:68px;font-size:19px}.c{background:#fff;border-radius:10px;padding:12px;margin:8px 0;border-left:8px solid var(--n)}
+.c.r{border-color:var(--r)}.c.b{border-color:var(--b)}.c.g{border-color:var(--g)}.c.y{border-color:var(--y)}
+.hero{border-radius:12px;padding:18px;color:#fff;background:var(--n)}.hero b{display:block;font-size:30px}.hero.r{background:var(--r)}.hero.g{background:var(--g)}.hero.y{background:var(--y);color:#222}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.k{background:#fff;border-radius:10px;padding:10px}.k small{display:block;color:#566}.k b{font-size:21px}
+.alert{background:var(--r);color:#fff;border-radius:10px;padding:12px;margin-bottom:10px;font-weight:700}
+.st{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.st button{padding:10px 2px;font:600 12px system-ui;border:2px solid #b8c1cb;background:#fff;border-radius:8px}
+.st .ok{background:var(--g);color:#fff;border-color:var(--g)}.st .obs{background:var(--y);border-color:var(--y)}.st .des{background:var(--r);color:#fff;border-color:var(--r)}.st .nr{background:var(--n);color:#fff;border-color:var(--n)}
+.lv{display:flex;gap:12px;align-items:center}.lv>div{flex:1}svg text{font:700 10px system-ui}
+.z{fill:rgba(21,101,192,.08);stroke:#1565c0;stroke-dasharray:3 2;cursor:pointer}.z.h{fill:rgba(198,40,40,.45);stroke:#c62828}.z.s{fill:rgba(249,168,37,.6);stroke-width:3}
+.tag{display:inline-block;padding:2px 8px;border-radius:12px;color:#fff;font-size:13px;font-weight:700;background:var(--n)}.tag.r{background:var(--r)}.tag.b{background:var(--b)}.tag.g{background:var(--g)}.tag.y{background:var(--y);color:#222}
+#m{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9;overflow:auto;display:none}#m>div{background:#fff;margin:20px auto;max-width:560px;border-radius:12px;padding:16px;width:calc(100% - 24px)}
+small{color:#566}img.th{max-width:120px;border-radius:6px}
+</style></head><body>
+<header>Chevrolet Corsa · Control y mantenimiento</header><main id="v"></main><div id="m"></div>
+<nav id="nv"></nav>
+<script>
+const {jsPDF}=window.jspdf||{};
+const IT=['Motor','Temperatura','Nivel de aceite','Nivel de refrigerante','Nivel de líquido de frenos','Frenos','Dirección','Neumáticos','Luces delanteras','Luces traseras','Luces de freno','Señaleros','Limpiaparabrisas','Bocina','Espejos','Puertas y cerraduras','Vidrios','Cinturones de seguridad','Estado interior','Estado exterior'];
+const ST={ok:['Correcto','g'],obs:['Observación','y'],des:['Desperfecto','r'],nr:['No revisado','n']};
+const ZE=['Capó','Paragolpes delantero','Paragolpes trasero','Puerta delantera izquierda','Puerta delantera derecha','Puerta trasera izquierda','Puerta trasera derecha','Guardabarros delantero izquierdo','Guardabarros delantero derecho','Guardabarros trasero izquierdo','Guardabarros trasero derecho','Techo','Baúl','Vidrios','Espejos','Faros','Luces traseras','Manijas exteriores','Pintura y carrocería'];
+const ZI=['Asientos','Tapizados','Tablero','Volante','Palanca de cambios','Puertas interiores','Manijas interiores','Vidrios y levantavidrios','Cinturones','Alfombras','Otros elementos interiores'];
+const ES=['Abierta','Pendiente de reparación','En reparación','Reparada','Verificada y cerrada'],ESC={'Abierta':'r','Pendiente de reparación':'b','En reparación':'b','Reparada':'y','Verificada y cerrada':'g'};
+const GR=['Leve','Media','Grave','Crítica'],MT=['Cambio de aceite','Filtros','Refrigerante','Líquido de frenos','Neumáticos','Frenos','Batería','Correas','Distribución','Otros trabajos'];
+const SH={1:['Turno 1','06:00 a 14:00'],2:['Turno 2','14:00 a 22:00'],3:['Turno 3','22:00 a 06:00']};
+const LV=[['aceite','Aceite del motor','Nivel de aceite'],['ref','Refrigerante','Nivel de refrigerante'],['fren','Líquido de frenos','Nivel de líquido de frenos']];
+const CRI=['Frenos','Nivel de líquido de frenos','Temperatura'];
+const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())},nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shiftNow=()=>{const h=new Date().getHours();return h>=6&&h<14?1:h>=14&&h<22?2:3};
+let db;try{db=JSON.parse(localStorage.getItem('corsa'))}catch(e){}
+db=Object.assign({km:0,plate:'FRF 9429',lastDrv:'',reports:[],faults:[],maint:[],log:[],draft:null,seq:0,fseq:0,mseq:0},db||{});
+function save(){try{localStorage.setItem('corsa',JSON.stringify(db));return true}catch(e){alert('No se pudo guardar: el almacenamiento está lleno. Exporte una copia de seguridad (pestaña Más) y evite fotos pesadas.');return false}}
+function lg(m){db.log.push({t:new Date().toISOString(),m});save()}
+let tab='inicio',ff={tipo:'Desperfecto',grav:'Media'},hq='',fq='ab',mf={};
+const dr=()=>db.draft||(db.draft={drv:db.lastDrv,date:today(),turno:shiftNow(),hi:nowT(),hf:'',ki:db.km||'',kf:'',obs:'',items:{},lv:{}});
+const D=(k,v)=>{dr()[k]=v;save()};
+function crit(){const d=db.draft||{},i=d.items||{},l=d.lv||{},a=[];
+if(i['Frenos']=='des')a.push('Frenos con desperfecto');if(i['Nivel de líquido de frenos']=='des'||l.fren=='bajo')a.push('Líquido de frenos bajo');
+if(i['Temperatura']=='des')a.push('Posible sobrecalentamiento');if(l.ref=='bajo'||i['Nivel de refrigerante']=='des')a.push('Refrigerante bajo o con pérdida');
+db.faults.filter(f=>f.grav=='Crítica'&&f.est!='Verificada y cerrada').forEach(f=>a.push('Falla crítica abierta #'+f.id+' ('+f.zona+')'));return a}
+function pend(){const o=[],by={};db.maint.forEach(m=>{by[m.tipo]=m});Object.values(by).forEach(m=>{if((m.pk&&db.km>=+m.pk)||(m.pf&&m.pf<=today()))o.push(m.tipo+(m.pk?' (km '+m.pk+')':'')+(m.pf?' ('+m.pf+')':''))});return o}
+function estadoGen(it,lv,op){if(crit().length)return'NO CIRCULAR: requiere revisión de personal competente';const v=Object.values(it);if(v.includes('des')||op.length)return'Con desperfectos o averías abiertas';if(v.includes('obs')||v.includes('nr'))return'Con observaciones o elementos sin revisar';return'Correcto'}
+const dl=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+function modal(h){const m=document.getElementById('m');if(!h){m.style.display='none';return}m.innerHTML='<div>'+h+'</div>';m.style.display='block';m.scrollTop=0}
+function ph(inp,cb){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.6))};im.src=r.result};r.readAsDataURL(f)}
+const opt=(a,v)=>a.map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join('');
+// ---------- Vehículo (vista lateral izquierda, basada en la foto) ----------
+const Z=[['Pintura y carrocería','rect','x="134" y="88" width="152" height="14"'],['Guardabarros delantero izquierdo','path','d="M70 70H126V90H70Z"'],['Guardabarros trasero izquierdo','path','d="M288 76H340V92H288Z"'],['Puerta delantera izquierda','rect','x="130" y="56" width="76" height="32"'],['Puerta trasera izquierda','rect','x="206" y="56" width="82" height="32"'],['Capó','path','d="M34 76Q42 70 70 68L124 60L130 72L36 82Z"'],['Baúl','path','d="M300 60L350 62V76H300Z"'],['Techo','rect','x="168" y="12" width="94" height="7"'],['Paragolpes delantero','path','d="M22 86H72V104H22Z"'],['Paragolpes trasero','path','d="M340 86H374V104H340Z"'],['Vidrios','path','d="M140 56L166 24Q169 20 176 20H206V56Z"'],['Vidrios','path','d="M212 20H244Q252 20 256 26L276 56H212Z"'],['Espejos','rect','x="119" y="54" width="19" height="11"'],['Manijas exteriores','rect','x="186" y="64" width="14" height="5"'],['Manijas exteriores','rect','x="262" y="64" width="14" height="5"'],['Faros','path','d="M32 80Q34 72 50 71L72 70L66 82L34 84Z"'],['Luces traseras','path','d="M352 64L368 66V82H352Z"']];
+function sideSvg(mir){const mp=n=>mir?n.replace('izquierda','derecha').replace('izquierdo','derecho'):n;const hot=new Set(db.faults.filter(f=>f.est!='Verificada y cerrada').map(f=>f.zona));
+const wh=cx=>`<circle cx="${cx}" cy="104" r="28" fill="#171b20"/><circle cx="${cx}" cy="104" r="23" fill="#2a2f35"/><circle cx="${cx}" cy="104" r="14" fill="#c3cad1" stroke="#7d8791"/><path d="M${cx} 91V117M${cx-13} 104H${cx+13}M${cx-9.5} 94.5L${cx+9.5} 113.5M${cx+9.5} 94.5L${cx-9.5} 113.5" stroke="#7d8791" stroke-width="2"/><circle cx="${cx}" cy="104" r="3.5" fill="#7d8791"/>`;
+return `<svg viewBox="0 0 400 150" width="100%"><defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eef1f4"/><stop offset="1" stop-color="#cdd3d9"/></linearGradient><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fa3b3"/><stop offset="1" stop-color="#dbe6ee"/></linearGradient></defs>${mir?'<g transform="translate(400 0) scale(-1 1)">':''}
+<ellipse cx="200" cy="131" rx="185" ry="6" fill="rgba(0,0,0,.16)"/>
+<path d="M30 104V88Q26 80 34 76Q42 70 70 68L124 60Q138 56 148 46L166 22Q170 14 182 14H244Q256 14 262 22L286 52Q290 58 300 60L350 62Q368 63 370 74V104Z" fill="url(#gb)" stroke="#59636e" stroke-width="2" stroke-linejoin="round"/>
+<path d="M166 22Q170 14 182 14H244Q256 14 262 22L266 27H160Z" fill="#2b3138"/>
+<path d="M140 56L166 24Q169 20 176 20H206V56ZM212 20H244Q252 20 256 26L276 56H212Z" fill="url(#gg)" stroke="#2b3138" stroke-width="2"/><path d="M206 20H212V56H206Z" fill="#2b3138"/>
+<path d="M130 58V100M206 56V100M288 56L290 100" stroke="#7d8791" stroke-width="1.5"/>
+<rect x="134" y="82" width="152" height="4" rx="2" fill="#20262c"/><rect x="186" y="64" width="14" height="5" rx="2" fill="#59636e"/><rect x="262" y="64" width="14" height="5" rx="2" fill="#59636e"/>
+<path d="M120 54H138L135 64H122Z" fill="#2b3138"/>
+<path d="M24 90H72V104H26Z" fill="#d5dade" stroke="#59636e" stroke-width="1.5"/><rect x="26" y="98" width="46" height="4" fill="#3a424a"/><path d="M340 88H374V104H342Z" fill="#d5dade" stroke="#59636e" stroke-width="1.5"/><rect x="342" y="98" width="32" height="4" fill="#3a424a"/>
+<path d="M32 80Q34 72 50 71L72 70L66 82L34 84Z" fill="#e8edf1" stroke="#59636e" stroke-width="1.5"/><circle cx="48" cy="77" r="6" fill="#fff" stroke="#8a94a0"/><rect x="62" y="84" width="8" height="3" fill="#e08a00"/>
+<path d="M352 64L368 66V82H352Z" fill="#b23a3a" stroke="#59636e"/><path d="M356 68H365" stroke="#e8a0a0" stroke-width="2"/>
+${wh(100)}${wh(300)}`+Z.map(([n,t,a])=>`<${t} ${a} class="z ${hot.has(mp(n))?'h':''} ${ff.zona==mp(n)?'s':''}" onclick="pz('${mp(n)}')"/>`).join('')+`${mir?'</g>':''}<text x="6" y="147" fill="#566">Corsa 2004 · lado ${mir?'derecho':'izquierdo'} · toque una zona</text></svg>`}
+let cv='izq';
+const ZF=[['Capó','path','d="M84 80Q84 56 110 46H290Q316 56 316 80Z"'],['Paragolpes delantero','path','d="M72 84H328V118Q328 124 320 124H80Q72 124 72 118Z"'],['Guardabarros delantero derecho','rect','x="78" y="48" width="22" height="34"'],['Guardabarros delantero izquierdo','rect','x="300" y="48" width="22" height="34"'],['Vidrios','path','d="M114 46L130 20Q200 12 270 20L286 46Z"'],['Techo','rect','x="128" y="6" width="144" height="10"'],['Espejos','rect','x="92" y="46" width="16" height="12"'],['Espejos','rect','x="292" y="46" width="16" height="12"'],['Faros','path','d="M82 70Q84 62 100 62L152 66L150 80L86 82Z"'],['Faros','path','d="M318 70Q316 62 300 62L248 66L250 80L314 82Z"']];
+const ZR=[['Baúl','path','d="M104 40H296L316 84H84Z"'],['Paragolpes trasero','path','d="M74 88H326V118Q326 124 318 124H82Q74 124 74 118Z"'],['Vidrios','path','d="M116 38L132 14Q200 8 268 14L284 38Z"'],['Techo','rect','x="130" y="5" width="140" height="9"'],['Luces traseras','path','d="M78 58Q80 52 94 52L112 54L110 86L82 86Z"'],['Luces traseras','path','d="M322 58Q320 52 306 52L288 54L290 86L318 86Z"']];
+const DEFS='<defs><linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cdd3d9"/></linearGradient><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fa3b3"/><stop offset="1" stop-color="#dbe6ee"/></linearGradient></defs><ellipse cx="200" cy="134" rx="150" ry="6" fill="rgba(0,0,0,.16)"/>';
+const plateSvg=(y)=>`<rect x="165" y="${y}" width="70" height="16" rx="2" fill="#fff" stroke="#59636e"/><text x="200" y="${y+12}" text-anchor="middle" fill="#222">${esc(db.plate)}</text>`;
+const logoS=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#2a2f6e"/><text x="${x}" y="${y+3}" text-anchor="middle" fill="#fff" style="font-size:${r*.7}px">S&amp;S</text>`;
+const artF=()=>DEFS+`<rect x="74" y="100" width="24" height="32" rx="6" fill="#171b20"/><rect x="302" y="100" width="24" height="32" rx="6" fill="#171b20"/><path d="M128 14Q200 6 272 14L292 46Q316 56 316 80V118Q316 124 308 124H92Q84 124 84 118V80Q84 56 108 46Z" fill="url(#fb)" stroke="#59636e" stroke-width="2"/><path d="M114 46L130 20Q200 12 270 20L286 46Z" fill="url(#fg)" stroke="#2b3138" stroke-width="2"/><path d="M110 48Q200 40 290 48" stroke="#9aa3ad" fill="none"/>${logoS(200,62,12)}<path d="M72 84H328V118Q328 124 320 124H80Q72 124 72 118Z" fill="#e1e5e9" stroke="#59636e" stroke-width="2"/><rect x="104" y="108" width="192" height="8" rx="3" fill="#3a424a"/>${plateSvg(90)}<path d="M92 46H108L106 58H94ZM292 46H308L306 58H294Z" fill="#2b3138"/><path d="M82 70Q84 62 100 62L152 66L150 80L86 82ZM318 70Q316 62 300 62L248 66L250 80L314 82Z" fill="#2b3138"/><path d="M92 68L146 70L145 77L92 78ZM308 68L254 70L255 77L308 78Z" fill="#9aa3ad"/><rect x="156" y="70" width="88" height="9" rx="3" fill="#8a94a0"/><circle cx="200" cy="75" r="7" fill="#d4b13a" stroke="#59636e"/>`;
+const artR=()=>DEFS+`<rect x="86" y="100" width="24" height="32" rx="6" fill="#171b20"/><rect x="290" y="100" width="24" height="32" rx="6" fill="#171b20"/><path d="M128 10Q200 4 272 10L296 40Q320 52 322 84V118Q322 124 314 124H86Q78 124 78 118V84Q80 52 104 40Z" fill="url(#fb)" stroke="#59636e" stroke-width="2"/><path d="M116 38L132 14Q200 8 268 14L284 38Z" fill="url(#fg)" stroke="#2b3138" stroke-width="2"/><rect x="170" y="15" width="60" height="21" fill="#fff" stroke="#59636e"/>${logoS(186,25.5,8)}<path d="M104 40H296L316 84H84Z" fill="none" stroke="#9aa3ad"/><path d="M74 88H326V118Q326 124 318 124H82Q74 124 74 118Z" fill="#e1e5e9" stroke="#59636e" stroke-width="2"/><rect x="186" y="96" width="28" height="5" rx="2.5" fill="#59636e"/>${plateSvg(66)}<circle cx="200" cy="54" r="6" fill="#e8ecef" stroke="#59636e"/><text x="118" y="60" style="font-size:7px" fill="#59636e">CHEVROLET</text><text x="222" y="60" style="font-size:6.5px" fill="#59636e">CORSA CLASSIC</text><path d="M78 58Q80 52 94 52L112 54L110 86L82 86ZM322 58Q320 52 306 52L288 54L290 86L318 86Z" fill="#8f2b2b" stroke="#59636e"/><path d="M82 72H110V86H82ZM290 72H318V86H290Z" fill="#4a4040"/>`;
+function carSvg(){const hot=new Set(db.faults.filter(f=>f.est!='Verificada y cerrada').map(f=>f.zona));
+const zr=l=>l.map(([n,t,a])=>`<${t} ${a} class="z ${hot.has(n)?'h':''} ${ff.zona==n?'s':''}" onclick="pz('${n}')"/>`).join('');
+const nm={fte:'frente',tra:'trasera'}[cv];
+const s=cv=='izq'||cv=='der'?sideSvg(cv=='der'):`<svg viewBox="0 0 400 150" width="100%">${cv=='fte'?artF()+zr(ZF):artR()+zr(ZR)}<text x="6" y="147" fill="#566">Corsa 2004 · ${nm} · toque una zona</text></svg>`;
+return '<div class=st>'+[['izq','Izquierdo'],['fte','Frente'],['der','Derecho'],['tra','Trasera']].map(([k,n])=>`<button style="${cv==k?'background:#1f2a37;color:#fff':''}" onclick="cv='${k}';render()">${n}</button>`).join('')+'</div>'+s}
+const pz=n=>{ff.zona=n;render()};
+function lvSvg(k,v){const y={bajo:100,ok:62,alto:22}[v],s=k=='aceite',x=s?30:10,w=s?12:52,col={aceite:'#b8860b',ref:'#2e9d4a',fren:'#e08a00'}[k];
+return `<svg viewBox="0 0 110 130" width="90"><rect x="${x}" y="8" width="${w}" height="112" rx="${s?5:8}" fill="#fff" stroke="#5b6672" stroke-width="2"/>${y?`<rect x="${x+2}" y="${y}" width="${w-4}" height="${118-y}" fill="${col}" opacity=".75"/>`:''}<path d="M${x-6} 38H${x+w+6}M${x-6} 84H${x+w+6}" stroke="#c62828" stroke-dasharray="3 2"/><text x="72" y="41">MAX</text><text x="72" y="87">MIN</text></svg>`}
+// ---------- Vistas ----------
+const V={};
+V.inicio=()=>{const op=db.faults.filter(f=>f.est!='Verificada y cerrada'),pd=pend(),lr=db.reports[db.reports.length-1],c=crit();let col='n',t='Sin controles';
+if(c.length){col='r';t='NO CIRCULAR'}else if(op.length){col='r';t='Con fallas abiertas'}else if(lr&&lr.estado!='Correcto'){col='y';t='Con observaciones'}else if(lr){col='g';t='Correcto'}
+const s=shiftNow();return `<div class="hero ${col}"><small style="color:inherit">Chevrolet Corsa ${esc(db.plate)}</small><b>${t}</b></div>
+<div class=grid><div class=k><small>Kilometraje</small><b>${db.km||'-'}</b></div><div class=k><small>Turno actual</small><b>${SH[s][0]}</b><small>${SH[s][1]}</small></div>
+<div class=k><small>Último control</small><b style="font-size:16px">${lr?esc(lr.date)+' · '+SH[lr.turno][0]:'-'}</b><small>${lr?esc(lr.drv):''}</small></div>
+<div class=k style="border-left:6px solid var(--r)"><small>Averías/desperfectos abiertos</small><b>${op.length}</b></div></div>
+<div class="c ${pd.length?'b':'g'}"><b>Trabajos pendientes: ${pd.length}</b>${pd.map(p=>'<div>'+esc(p)+'</div>').join('')}</div>
+<button class="bt big g" onclick="go('turno')">Control del turno</button><button class="bt big r" onclick="go('fallas')">Registrar desperfecto o avería</button><button class="bt big b" onclick="go('mant')">Mantenimiento</button><button class="bt x" onclick="go('hist')">Historial</button>`};
+V.turno=()=>{const d=dr();return `<h2>Datos del turno</h2><label>Conductor</label><input value="${esc(d.drv)}" onchange="D('drv',this.value.trim())">
+<label>Fecha</label><input type=date value="${d.date}" onchange="D('date',this.value)"><label>Turno</label><select onchange="D('turno',+this.value)">${[1,2,3].map(n=>`<option value=${n} ${d.turno==n?'selected':''}>${SH[n][0]} (${SH[n][1]})</option>`).join('')}</select>
+<div class=grid><div><label>Hora inicio</label><input type=time value="${d.hi}" onchange="D('hi',this.value)"></div><div><label>Hora fin</label><input type=time value="${d.hf}" onchange="D('hf',this.value)"></div>
+<div><label>Km inicial</label><input type=number inputmode=numeric value="${d.ki}" onchange="D('ki',this.value)"></div><div><label>Km final</label><input type=number inputmode=numeric value="${d.kf}" onchange="D('kf',this.value)"></div></div>
+<h2>Niveles de líquidos</h2><small>Ilustración orientativa: no reemplaza la inspección real. Controle con el motor frío y no abra depósitos calientes.</small>
+${LV.map(([k,n,it])=>`<div class="c ${d.lv[k]=='bajo'?'r':d.lv[k]=='ok'?'g':d.lv[k]=='alto'?'y':''}"><b>${n}</b><div class=lv>${lvSvg(k,d.lv[k])}<div><select onchange="setLv('${k}',this.value)"><option value="">No revisado</option><option value=bajo ${d.lv[k]=='bajo'?'selected':''}>Bajo el mínimo (MIN)</option><option value=ok ${d.lv[k]=='ok'?'selected':''}>Correcto (entre MIN y MAX)</option><option value=alto ${d.lv[k]=='alto'?'selected':''}>Sobre el máximo (MAX)</option></select>${d.lv[k]=='bajo'?'<b style="color:var(--r)">Nivel bajo el mínimo: no circular hasta revisión.</b>':''}</div></div></div>`).join('')}
+<h2>Inspección</h2>${IT.map((n,i)=>{const s=d.items[n]||'nr';return `<div class="c ${ST[s][1]}"><b>${n}</b><div class=st>${Object.keys(ST).map(k=>`<button class="${s==k?k:''}" onclick="setI(${i},'${k}')">${ST[k][0]}</button>`).join('')}</div></div>`}).join('')}
+<label>Observaciones</label><textarea rows=3 onchange="D('obs',this.value)">${esc(d.obs)}</textarea>
+<button class="bt big r" onclick="fin()">FINALIZAR TURNO Y GENERAR PDF</button>`};
+const setI=(i,s)=>{dr().items[IT[i]]=s;save();render()};
+const setLv=(k,v)=>{const d=dr(),it=LV.find(x=>x[0]==k)[2];d.lv[k]=v;d.items[it]=v==''?'nr':v=='ok'?'ok':v=='bajo'?'des':'obs';save();render()};
+V.fallas=()=>{const f0=ff,fl=db.faults.filter(f=>fq=='all'||(fq=='ab'?f.est!='Verificada y cerrada':f.est=='Verificada y cerrada')).reverse();
+return `<h2>Marcar dónde está el daño</h2>${carSvg()}<small>Elija la vista y toque la zona. El interior se elige en la lista.</small>
+<label>Zona</label><select onchange="ff.zona=this.value;render()"><option value="">Elegir…</option><optgroup label="Exterior">${opt(ZE,ff.zona)}</optgroup><optgroup label="Interior">${opt(ZI,ff.zona)}</optgroup></select>
+<div class=grid><div><label>Tipo</label><select onchange="ff.tipo=this.value">${opt(['Desperfecto','Avería'],ff.tipo)}</select></div><div><label>Gravedad</label><select onchange="ff.grav=this.value">${opt(GR,ff.grav)}</select></div></div>
+<label>Descripción</label><textarea rows=3 onchange="ff.desc=this.value">${esc(ff.desc)}</textarea><label>Conductor</label><input value="${esc(ff.drv??db.lastDrv)}" onchange="ff.drv=this.value">
+<label>Kilometraje</label><input type=number inputmode=numeric value="${ff.km??(db.km||'')}" onchange="ff.km=this.value"><label>Foto (opcional)</label><input type=file accept="image/*" onchange="ph(this,u=>{ff.foto=u;render()})">${ff.foto?'<img class=th src="'+ff.foto+'">':''}
+<button class="bt r" onclick="addF()">Guardar registro</button>
+<h2>Historial de fallas</h2><select onchange="fq=this.value;render()"><option value=ab ${fq=='ab'?'selected':''}>Abiertas (sin verificar)</option><option value=ce ${fq=='ce'?'selected':''}>Reparadas y cerradas</option><option value=all ${fq=='all'?'selected':''}>Todas</option></select>
+${fl.map(f=>`<div class="c ${ESC[f.est]}"><b>#${f.id} ${esc(f.tipo)} · ${esc(f.zona)}</b> <span class="tag ${ESC[f.est]}">${f.est}</span> <span class=tag>${f.grav}</span><div>${esc(f.desc)}</div><small>${f.fecha} ${f.hora} · ${esc(f.drv)} · ${SH[f.turno][0]} · km ${esc(f.km)}</small>${f.foto?'<br><img class=th src="'+f.foto+'">':''}
+${f.rep?`<div class="c g"><b>Reparación</b> ${f.rep.fecha} · km ${esc(f.rep.km)}<br>${esc(f.rep.trabajo)}<br><small>Repuesto: ${esc(f.rep.rep||'-')} · Responsable: ${esc(f.rep.resp)}${f.rep.obs?' · '+esc(f.rep.obs):''}${f.ver?' · Verificada por '+esc(f.ver.por)+' el '+f.ver.fecha:''}</small></div>`:''}
+${f.est=='Abierta'||f.est=='Pendiente de reparación'||f.est=='En reparación'?`<select onchange="setE(${f.id},this.value)">${opt(ES.slice(0,3),f.est)}</select><button class="bt b" onclick="repM(${f.id})">Registrar reparación</button>`:''}${f.est=='Reparada'?`<button class="bt g" onclick="verM(${f.id})">Verificar y cerrar</button>`:''}</div>`).join('')||'<p>No hay registros.</p>'}`};
+function addF(){if(!ff.zona||!(ff.desc||'').trim()||!(ff.drv??db.lastDrv)||!(ff.km??db.km))return alert('Complete zona, descripción, conductor y kilometraje.');
+const f={id:++db.fseq,fecha:today(),hora:nowT(),drv:ff.drv??db.lastDrv,turno:shiftNow(),km:ff.km??db.km,tipo:ff.tipo,zona:ff.zona,grav:ff.grav,desc:ff.desc.trim(),foto:ff.foto||null,est:'Abierta',rep:null};
+db.faults.push(f);db.lastDrv=f.drv;if(!save()){db.faults.pop();db.fseq--;return}lg('Registrada falla #'+f.id+' '+f.zona);ff={tipo:'Desperfecto',grav:'Media'};render()}
+function setE(id,e){const f=db.faults.find(x=>x.id==id);lg('Falla #'+id+': '+f.est+' -> '+e);f.est=e;save();render()}
+function repM(id){modal(`<h2>Reparación de la falla #${id}</h2><label>Fecha</label><input id=r1 type=date value="${today()}"><label>Trabajo realizado *</label><textarea id=r2 rows=3></textarea><label>Repuesto utilizado</label><input id=r3><label>Responsable *</label><input id=r4><label>Kilometraje *</label><input id=r5 type=number value="${db.km||''}"><label>Observaciones</label><input id=r6>
+<button class="bt g" onclick="repS(${id})">Guardar reparación</button><button class="bt x" onclick="modal()">Cancelar</button>`)}
+function repS(id){const g=i=>document.getElementById('r'+i).value.trim();if(!g(2)||!g(4)||!g(5))return alert('Indique el trabajo realizado, el responsable y el kilometraje.');
+const f=db.faults.find(x=>x.id==id);f.rep={fecha:g(1),trabajo:g(2),rep:g(3),resp:g(4),km:g(5),obs:g(6)};f.est='Reparada';lg('Falla #'+id+' reparada por '+g(4));modal();render()}
+function verM(id){modal(`<h2>Verificar falla #${id}</h2><p>Confirme que revisó la reparación. La falla quedará cerrada, pero su registro se conserva.</p><label>Verificado por *</label><input id=v1><button class="bt g" onclick="verS(${id})">Verificar y cerrar</button><button class="bt x" onclick="modal()">Cancelar</button>`)}
+function verS(id){const p=document.getElementById('v1').value.trim();if(!p)return alert('Indique quién verifica.');const f=db.faults.find(x=>x.id==id);f.ver={por:p,fecha:today()};f.est='Verificada y cerrada';lg('Falla #'+id+' verificada por '+p);modal();render()}
+V.mant=()=>{const pd=pend();return `<h2>Pendientes</h2>${pd.map(p=>`<div class="c b">${esc(p)}</div>`).join('')||'<div class="c g">Sin vencimientos.</div>'}<small>Los vencimientos solo se muestran; no se ejecuta ninguna acción automática.</small>
+<h2>Registrar trabajo</h2><label>Tipo</label><select onchange="mf.tipo=this.value">${opt(MT,mf.tipo)}</select><label>Fecha</label><input type=date value="${mf.fecha||today()}" onchange="mf.fecha=this.value"><label>Kilometraje</label><input type=number inputmode=numeric value="${mf.km??(db.km||'')}" onchange="mf.km=this.value">
+<label>Descripción</label><textarea rows=2 onchange="mf.desc=this.value">${esc(mf.desc)}</textarea><div class=grid><div><label>Próximo (km)</label><input type=number inputmode=numeric value="${mf.pk||''}" onchange="mf.pk=this.value"></div><div><label>Próximo (fecha)</label><input type=date value="${mf.pf||''}" onchange="mf.pf=this.value"></div></div>
+<button class="bt b" onclick="addM()">Guardar mantenimiento</button><h2>Historial</h2>${db.maint.slice().reverse().map(m=>`<div class="c b"><b>${esc(m.tipo)}</b> · ${m.fecha} · km ${esc(m.km)}<div>${esc(m.desc)}</div><small>Próximo: ${m.pk?'km '+esc(m.pk):''} ${esc(m.pf||'')}</small></div>`).join('')||'<p>Sin registros.</p>'}`};
+function addM(){const t=mf.tipo||MT[0];if(!(mf.km??db.km)||!(mf.desc||'').trim())return alert('Indique kilometraje y descripción.');
+db.maint.push({id:++db.mseq,tipo:t,fecha:mf.fecha||today(),km:mf.km??db.km,desc:mf.desc.trim(),pk:mf.pk||'',pf:mf.pf||''});lg('Mantenimiento: '+t);mf={};render()}
+V.hist=()=>{const q=hq.toLowerCase(),L=db.reports.filter(r=>!q||JSON.stringify([r.date,r.drv,SH[r.turno],r.ki,r.kf,r.estado,r.openFaults.map(f=>f.zona+f.desc),r.obs]).toLowerCase().includes(q)).reverse();
+return `<h2>Informes de turno</h2><input placeholder="Buscar fecha, conductor, turno, km, falla…" value="${esc(hq)}" onchange="hq=this.value;render()">${L.map(r=>`<div class="c ${r.estado=='Correcto'?'g':r.openFaults.length||r.crit.length?'r':'y'}"><b>#${r.id} · ${r.date} · ${SH[r.turno][0]}</b><br>${esc(r.drv)} · km ${esc(r.ki)} a ${esc(r.kf)}<br><small>${esc(r.estado)}</small><button class="bt x" onclick="pdfR(${r.id},0)">Descargar PDF</button><button class="bt b" onclick="pdfR(${r.id},1)">COMPARTIR PDF</button></div>`).join('')||'<p>No hay informes.</p>'}`};
+V.mas=()=>`<h2>Vehículo</h2><label>Matrícula</label><input value="${esc(db.plate)}" onchange="db.plate=this.value.trim();save()">
+<h2>Formularios en blanco (A4)</h2>${[['turno','Control de turno'],['insp','Inspección del vehículo'],['niveles','Niveles de líquidos'],['desp','Registro de desperfectos'],['rep','Registro de reparaciones'],['mant','Mantenimiento']].map(([k,n])=>`<button class="bt x" onclick="blank('${k}')">${n}</button>`).join('')}
+<h2>Copias de seguridad</h2><button class="bt b" onclick="expo()">Exportar copia (archivo)</button><label>Restaurar copia</label><input type=file accept=".json" onchange="impo(this)">
+<small>Al restaurar, los datos actuales se guardan antes en una copia interna de seguridad. Exporte copias con frecuencia: los datos viven en este teléfono.</small>
+<h2>Modificaciones registradas</h2>${db.log.slice(-40).reverse().map(l=>`<div><small>${l.t.slice(0,16).replace('T',' ')} · ${esc(l.m)}</small></div>`).join('')}
+<h2>Sin conexión</h2><small>Funciona sin conexión después de la primera apertura con internet: formularios, inspección, fallas, historial, copias y PDF. Compartir por WhatsApp o correo depende de las apps del teléfono.</small>`;
+function expo(){dl(new Blob([JSON.stringify(db)],{type:'application/json'}),'respaldo-corsa-'+today()+'.json');lg('Copia exportada')}
+function impo(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const n=JSON.parse(r.result);if(!Array.isArray(n.reports)||!Array.isArray(n.faults)||!Array.isArray(n.maint))throw 0;
+if(!confirm('Se reemplazarán los datos actuales por la copia ('+n.reports.length+' informes, '+n.faults.length+' fallas). ¿Continuar?'))return;localStorage.setItem('corsa_prev',JSON.stringify(db));db=Object.assign(db,n);save();lg('Copia restaurada');render()}catch(e){alert('El archivo no es una copia válida.')}};r.readAsText(f)}
+// ---------- Finalizar turno ----------
+function fin(){const d=dr(),e=[];if(!d.drv)e.push('Falta el conductor');if(!d.hi)e.push('Falta la hora de inicio');if(!d.hf)d.hf=nowT();if(d.ki==='')e.push('Falta el km inicial');if(d.kf==='')e.push('Falta el km final');else if(+d.kf<+d.ki)e.push('El km final es menor que el inicial');
+if(e.length)return alert('Corrija antes de cerrar:\n- '+e.join('\n- '));
+const nr=IT.filter(n=>(d.items[n]||'nr')=='nr');
+modal(`<h2>Revise el informe</h2><p><b>${esc(d.drv)}</b> · ${d.date} · ${SH[d.turno][0]} (${SH[d.turno][1]})<br>Hora ${d.hi} a ${d.hf} · km ${d.ki} a ${d.kf}</p>${crit().map(c=>`<div class=alert>${c}</div>`).join('')}
+<p>Correctos: ${IT.filter(n=>d.items[n]=='ok').length} · Observaciones: ${IT.filter(n=>d.items[n]=='obs').length} · Desperfectos: ${IT.filter(n=>d.items[n]=='des').length} · <b>Sin revisar: ${nr.length}</b></p>${nr.length?'<div class="c y">Hay elementos sin revisar. Figurarán como "No revisado" en el PDF.</div>':''}
+<button class="bt r" onclick="cierre()">Confirmar y generar PDF</button><button class="bt x" onclick="modal()">Volver a corregir</button>`)}
+function cierre(){const d=dr(),it={};IT.forEach(n=>it[n]=d.items[n]||'nr');
+IT.filter(n=>it[n]=='des').forEach(n=>{if(!db.faults.some(f=>f.zona==n&&f.est!='Verificada y cerrada'&&f.desc.startsWith('Detectado en inspección')))db.faults.push({id:++db.fseq,fecha:d.date,hora:d.hf,drv:d.drv,turno:d.turno,km:d.kf,tipo:'Desperfecto',zona:n,grav:CRI.includes(n)||/Nivel de (aceite|refrigerante|líquido)/.test(n)?'Crítica':'Media',desc:'Detectado en inspección: '+n,foto:null,est:'Abierta',rep:null})});
+const op=db.faults.filter(f=>f.est!='Verificada y cerrada'),r={id:++db.seq,ts:new Date().toISOString(),date:d.date,turno:d.turno,drv:d.drv,hi:d.hi,hf:d.hf,ki:d.ki,kf:d.kf,obs:d.obs,items:it,lv:d.lv,crit:crit(),openFaults:op.map(f=>({id:f.id,tipo:f.tipo,zona:f.zona,grav:f.grav,est:f.est,desc:f.desc,fecha:f.fecha})),pend:pend(),plate:db.plate};
+r.estado=estadoGen(it,d.lv,op);db.reports.push(r);db.km=+d.kf;db.lastDrv=d.drv;db.draft=null;if(!save()){db.reports.pop();return}lg('Turno cerrado #'+r.id+' ('+d.drv+')');
+modal(`<h2>Informe #${r.id} guardado</h2><p>Quedó en el historial. El PDF todavía <b>no se envió a nadie</b>: use el botón para elegir cómo compartirlo.</p><button class="bt r big" onclick="pdfR(${r.id},1)">COMPARTIR PDF</button><button class="bt x" onclick="pdfR(${r.id},0)">Descargar / imprimir PDF</button><button class="bt x" onclick="modal();go('inicio')">Cerrar</button>`)}
+async function pdfR(id,sh){const r=db.reports.find(x=>x.id==id);if(!jsPDF)return alert('No se cargó el generador de PDF. Abra la app una vez con internet.');const doc=mkPdf(r),b=doc.output('blob'),n='turno-'+r.date+'-T'+r.turno+'-'+r.drv.replace(/\W+/g,'_')+'.pdf';
+if(sh){const f=new File([b],n,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Informe de turno Corsa'})}catch(e){}return}dl(b,n);alert('Este equipo no permite compartir directamente. Se descargó el PDF: adjúntelo en WhatsApp o correo.')}else dl(b,n)}
+const COL={ok:[46,125,50],obs:[190,130,0],des:[198,40,40],nr:[107,119,133]};
+function mkPdf(r){const doc=new jsPDF({unit:'mm',format:'a4'});let y=0;
+const hd=()=>{doc.setFillColor(31,42,55);doc.rect(0,0,210,20,'F');doc.setTextColor(255);doc.setFontSize(15);doc.setFont('helvetica','bold');doc.text('INFORME DE TURNO · CHEVROLET CORSA',10,13);doc.setTextColor(0);y=28};
+const ck=h=>{if(y+h>282){doc.addPage();hd()}},H=t=>{ck(12);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(t,10,y);doc.line(10,y+1.5,200,y+1.5);y+=7},T=(t,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(10);doc.splitTextToSize(String(t),190).forEach(l=>{ck(5);doc.text(l,10,y);y+=5})};
+hd();T('Vehículo: Chevrolet Corsa · Matrícula: '+(r.plate||'(no cargada)'),1);T('Fecha: '+r.date+'   Conductor: '+r.drv);T(SH[r.turno][0]+' ('+SH[r.turno][1]+')   Hora real: '+r.hi+' a '+r.hf);T('Km inicial: '+r.ki+'   Km final: '+r.kf+'   Recorridos: '+(r.kf-r.ki));
+ck(10);const bad=r.estado!='Correcto';doc.setFont('helvetica','bold');doc.setTextColor(...(r.crit.length||r.openFaults.length?[198,40,40]:bad?[190,130,0]:[46,125,50]));T('ESTADO GENERAL: '+r.estado,1);doc.setTextColor(0);
+if(r.crit.length){r.crit.forEach(c=>T('! '+c,1));T('El vehículo no debe circular hasta ser revisado por personal competente.',1)}
+y+=2;H('Niveles de líquidos');LV.forEach(([k,n])=>T(n+': '+({bajo:'BAJO el mínimo',ok:'Correcto',alto:'Sobre el máximo'}[r.lv[k]]||'No revisado')));
+y+=2;H('Inspección');IT.forEach(n=>{const s=r.items[n];ck(5);doc.setFont('helvetica','normal');doc.setTextColor(0);doc.text(n,12,y);doc.setTextColor(...COL[s]);doc.setFont('helvetica','bold');doc.text(ST[s][0],110,y);y+=5});doc.setTextColor(0);
+y+=2;H('Desperfectos y averías abiertas');if(!r.openFaults.length)T('Ninguna registrada.');r.openFaults.forEach(f=>T('#'+f.id+' '+f.tipo+' · '+f.zona+' · '+f.grav+' · '+f.est+': '+f.desc));
+const ph=r.openFaults.map(f=>db.faults.find(x=>x.id==f.id)).filter(f=>f&&f.foto).slice(0,6);if(ph.length){y+=2;H('Fotografías');let x=10;ph.forEach(f=>{if(x>150){x=10;y+=38}ck(40);try{doc.addImage(f.foto,'JPEG',x,y,45,34)}catch(e){}doc.setFontSize(8);doc.text('#'+f.id+' '+f.zona,x,y+37);x+=48});y+=42}
+y+=2;H('Trabajos pendientes');if(!r.pend.length)T('Ninguno vencido.');r.pend.forEach(p=>T('- '+p));
+y+=2;H('Observaciones');T(r.obs||'Sin observaciones.');y+=12;ck(20);doc.line(10,y,90,y);doc.text('Firma: '+r.drv,10,y+5);
+const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(100);doc.text('Documento de control y mantenimiento. No certifica el estado mecánico del vehículo. Informe #'+r.id+' · pág. '+i+'/'+n,10,291)}return doc}
+// ---------- Formularios en blanco ----------
+function blank(k){if(!jsPDF)return alert('Abra la app una vez con internet para cargar el generador de PDF.');const L=['desp','rep','mant'].includes(k),doc=new jsPDF({orientation:L?'landscape':'portrait',unit:'mm',format:'a4'}),W=L?297:210,Hh=L?210:297,TT={turno:'CONTROL DE TURNO',insp:'INSPECCIÓN DEL VEHÍCULO',niveles:'NIVELES DE LÍQUIDOS',desp:'REGISTRO DE DESPERFECTOS',rep:'REGISTRO DE REPARACIONES',mant:'MANTENIMIENTO'}[k];let y;
+const hd=()=>{doc.setFillColor(31,42,55);doc.rect(0,0,W,16,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('CHEVROLET CORSA · '+TT,8,11);doc.setTextColor(0);y=24};
+const fl=(x,w,t)=>{doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(t,x,y);doc.line(x+doc.getTextWidth(t)+1,y,x+w,y)};
+const tb=(cols,rows,rh)=>{const x0=8;let x=x0;doc.setFontSize(8);doc.setFont('helvetica','bold');doc.setFillColor(225,229,234);cols.forEach(c=>{doc.rect(x,y,c[1],8,'FD');doc.text(c[0],x+1,y+5);x+=c[1]});y+=8;
+rows.forEach(r=>{if(y+rh>Hh-12){doc.addPage();y=14}x=x0;cols.forEach((c,i)=>{doc.rect(x,y,c[1],rh);const v=r[i];if(v==='[]')doc.rect(x+c[1]/2-2,y+rh/2-2,4,4);else if(v){doc.setFont('helvetica','normal');doc.text(String(v),x+1,y+5)}x+=c[1]});y+=rh})};
+hd();
+if(k=='turno'){fl(8,110,'Conductor: ');fl(125,75,'Fecha: ');y+=10;fl(8,90,'Matrícula: ');fl(105,95,'Turno (1 / 2 / 3): ');y+=10;fl(8,90,'Hora inicio: ');fl(105,95,'Hora fin: ');y+=10;fl(8,90,'Km inicial: ');fl(105,95,'Km final: ');y+=12;doc.text('Estado general:   [  ] Correcto    [  ] Observaciones    [  ] Desperfectos    [  ] No circular',8,y);y+=10;doc.text('Observaciones:',8,y);for(let i=0;i<12;i++){y+=9;doc.line(8,y,200,y)}y+=20;doc.line(8,y,90,y);doc.text('Firma del conductor',8,y+5)}
+if(k=='insp'){fl(8,100,'Conductor: ');fl(115,40,'Fecha: ');fl(160,40,'Turno: ');y+=8;tb([['Elemento',62],['Correcto',22],['Observación',24],['Desperfecto',24],['No revisado',24],['Notas',34]],IT.map(n=>[n,'[]','[]','[]','[]','']),9.5)}
+if(k=='niveles'){fl(8,100,'Conductor: ');fl(115,40,'Fecha: ');fl(160,40,'Turno: ');y+=8;tb([['Nivel',50],['Bajo (MIN)',30],['Correcto',30],['Alto (MAX)',30],['Observaciones',50]],LV.map(l=>[l[1],'[]','[]','[]','']),16);y+=8;doc.setFontSize(10);doc.splitTextToSize('Controle con el motor frío y el vehículo en terreno plano. No abra depósitos calientes. Si algún nivel está por debajo del mínimo, el vehículo no debe circular hasta ser revisado por personal competente. Este formulario no sustituye la inspección real.',190).forEach(t=>{doc.text(t,8,y);y+=5})}
+if(k=='desp')tb([['N°',12],['Fecha / hora',30],['Zona',40],['Tipo',25],['Descripción',80],['Conductor / turno',40],['Km',22],['Estado',28]],Array(14).fill(['','','','','','','','']),11);
+if(k=='rep')tb([['N° falla',18],['Fecha',25],['Trabajo realizado',80],['Repuesto',45],['Responsable',40],['Km',24],['Observaciones',45]],Array(12).fill(['','','','','','','']),12);
+if(k=='mant')tb([['Tipo',50],['Fecha',28],['Km',28],['Descripción',85],['Próximo (km)',40],['Próxima fecha',46]],MT.map(m=>[m,'','','','','']),14);
+doc.setFontSize(8);doc.setTextColor(100);doc.text('Formulario en blanco para uso manual. No certifica el estado mecánico del vehículo.',8,Hh-6);dl(doc.output('blob'),'formulario-'+k+'.pdf')}
+// ---------- Navegación ----------
+const TABS=[['inicio','Inicio'],['turno','Turno'],['fallas','Fallas'],['mant','Mant.'],['hist','Historial'],['mas','Más']];
+const go=t=>{tab=t;render();scrollTo(0,0)};
+function render(){const c=crit(),b=c.length?`<div class=alert>NO CIRCULAR hasta ser revisado por personal competente<br>${c.map(esc).join('<br>')}</div>`:'';
+document.getElementById('v').innerHTML=b+V[tab]();document.getElementById('nv').innerHTML=TABS.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}
+render();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
