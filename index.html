@@ -44,7 +44,7 @@ const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.ge
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const shiftNow=()=>{const h=new Date().getHours();return h>=6&&h<14?1:h>=14&&h<22?2:3};
 let db;try{db=JSON.parse(localStorage.getItem('corsa'))}catch(e){}
-db=Object.assign({km:0,plate:'FRF 9429',lastDrv:'',reports:[],faults:[],maint:[],log:[],draft:null,dirty:{},lastPull:0,code:''},db||{});
+db=Object.assign({km:0,plate:'FRF 9429',lastDrv:'',reports:[],faults:[],maint:[],log:[],draft:null,dirty:{},lastPull:0,code:'',admin:false},db||{});
 function save(){try{localStorage.setItem('corsa',JSON.stringify(db));return true}catch(e){alert('No se pudo guardar: el almacenamiento está lleno. Exporte una copia de seguridad (pestaña Más) y evite fotos pesadas.');return false}}
 function lg(m){db.log.push({t:new Date().toISOString(),m});save();sy()}
 let tab='inicio',ff={tipo:'Desperfecto',grav:'Media'},hq='',fq='ab',mf={};
@@ -92,7 +92,7 @@ return '<div class=st>'+[['izq','Izquierdo'],['fte','Frente'],['der','Derecho'],
 const pz=n=>{ff.zona=n;render()};
 function lvSvg(k,v){const y={bajo:100,ok:62,alto:22}[v],s=k=='aceite',x=s?30:10,w=s?12:52,col={aceite:'#b8860b',ref:'#2e9d4a',fren:'#e08a00'}[k];
 return `<svg viewBox="0 0 110 130" width="90"><rect x="${x}" y="8" width="${w}" height="112" rx="${s?5:8}" fill="#fff" stroke="#5b6672" stroke-width="2"/>${y?`<rect x="${x+2}" y="${y}" width="${w-4}" height="${118-y}" fill="${col}" opacity=".75"/>`:''}<path d="M${x-6} 38H${x+w+6}M${x-6} 84H${x+w+6}" stroke="#c62828" stroke-dasharray="3 2"/><text x="72" y="41">MAX</text><text x="72" y="87">MIN</text></svg>`}
-const SBC=window.SB||{},SB_URL=SBC.url||'',SB_KEY=SBC.key||'';
+const SBC=window.SB||{},SB_URL=SBC.url||'',SB_KEY=SBC.key||'',ADM=SBC.admin||'';
 const nid=(()=>{let l=0;return()=>l=Math.max(l+1,Date.now())})();
 const tc=(k,o)=>{o.u=Date.now();db.dirty[k+'_'+o.id]=1};
 const N=(a,id)=>a.slice().sort((x,y)=>x.id-y.id).findIndex(x=>x.id==id)+1;
@@ -122,6 +122,12 @@ if(ch&&document.getElementById('m').style.display!='block'&&!/INPUT|TEXTAREA|SEL
 finally{sbusy=false;hdr()}}
 const prevCard=()=>{const lr=db.reports.slice().sort((a,b)=>a.id-b.id).pop(),op=db.faults.filter(f=>f.est!='Verificada y cerrada');if(!lr)return'';
 return '<div class="c '+(op.length?'r':'g')+'"><b>Lo que dejó el turno anterior</b><br>'+lr.date+' · '+SH[lr.turno][0]+' · '+esc(lr.drv)+'<br>Km final: '+esc(lr.kf)+' · '+esc(lr.estado)+(lr.obs?'<br>Observaciones: '+esc(lr.obs):'')+op.map(f=>'<br>• '+esc(f.zona)+' ('+f.est+'): '+esc(f.desc)).join('')+'</div>'};
+const canS=r=>db.admin||String(r.drv).trim().toLowerCase()==String(db.lastDrv||'').trim().toLowerCase();
+const histBtns=r=>canS(r)?'<button class="bt x" onclick="pdfR('+r.id+',0)">Descargar PDF</button><button class="bt b" onclick="pdfR('+r.id+',1)">COMPARTIR PDF</button>':'<small>Solo el conductor de ese turno o el administrador pueden compartir este informe.</small>';
+const admBlock=()=>db.admin?`<h2>Administrador</h2><button class="bt b" onclick="shareApp()">Compartir la app (enlace)</button><button class="bt x" onclick="db.admin=false;save();render()">Salir del modo administrador</button><h2>Copias de seguridad</h2><button class="bt b" onclick="expo()">Exportar copia (archivo)</button><label>Restaurar copia</label><input type=file accept=".json" onchange="impo(this)">
+<small>Al restaurar, los datos actuales se guardan antes en una copia interna de seguridad. Exporte copias con frecuencia: los datos viven en este teléfono.</small>`:`<h2>Administrador</h2><label>Código de administrador</label><input type=password onchange="admIn(this.value)"><small>Solo el administrador puede compartir la app, exportar y restaurar copias de seguridad, y compartir informes de otros conductores.</small>`;
+async function admIn(v){const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(v).trim())))].map(b=>b.toString(16).padStart(2,'0')).join('');if(ADM&&h==ADM){db.admin=true;save();lg('Modo administrador activado');render()}else alert('Código incorrecto.')}
+async function shareApp(){const u=location.origin+location.pathname.replace(/index\.html$/,'');try{if(navigator.share)await navigator.share({title:'Control Corsa',text:'Instale la app Control Corsa',url:u});else{await navigator.clipboard.writeText(u);alert('Enlace copiado: '+u)}}catch(e){}}
 // ---------- Vistas ----------
 const V={};
 V.inicio=()=>{const op=db.faults.filter(f=>f.est!='Verificada y cerrada'),pd=pend(),lr=db.reports[db.reports.length-1],c=crit();let col='n',t='Sin controles';
@@ -171,17 +177,16 @@ V.mant=()=>{const pd=pend();return `<h2>Pendientes</h2>${pd.map(p=>`<div class="
 function addM(){const t=mf.tipo||MT[0];if(!(mf.km??db.km)||!(mf.desc||'').trim())return alert('Indique kilometraje y descripción.');
 const mo={id:nid(),tipo:t,fecha:mf.fecha||today(),km:mf.km??db.km,desc:mf.desc.trim(),pk:mf.pk||'',pf:mf.pf||''};tc('maint',mo);db.maint.push(mo);lg('Mantenimiento: '+t);mf={};render()}
 V.hist=()=>{const q=hq.toLowerCase(),L=db.reports.filter(r=>!q||JSON.stringify([r.date,r.drv,SH[r.turno],r.ki,r.kf,r.estado,r.openFaults.map(f=>f.zona+f.desc),r.obs]).toLowerCase().includes(q)).reverse();
-return `<h2>Informes de turno</h2><input placeholder="Buscar fecha, conductor, turno, km, falla…" value="${esc(hq)}" onchange="hq=this.value;render()">${L.map(r=>`<div class="c ${r.estado=='Correcto'?'g':r.openFaults.length||r.crit.length?'r':'y'}"><b>#${N(db.reports,r.id)} · ${r.date} · ${SH[r.turno][0]}</b><br>${esc(r.drv)} · km ${esc(r.ki)} a ${esc(r.kf)}<br><small>${esc(r.estado)}</small><button class="bt x" onclick="pdfR(${r.id},0)">Descargar PDF</button><button class="bt b" onclick="pdfR(${r.id},1)">COMPARTIR PDF</button></div>`).join('')||'<p>No hay informes.</p>'}`};
+return `<h2>Informes de turno</h2><input placeholder="Buscar fecha, conductor, turno, km, falla…" value="${esc(hq)}" onchange="hq=this.value;render()">${L.map(r=>`<div class="c ${r.estado=='Correcto'?'g':r.openFaults.length||r.crit.length?'r':'y'}"><b>#${N(db.reports,r.id)} · ${r.date} · ${SH[r.turno][0]}</b><br>${esc(r.drv)} · km ${esc(r.ki)} a ${esc(r.kf)}<br><small>${esc(r.estado)}</small>${histBtns(r)}</div>`).join('')||'<p>No hay informes.</p>'}`};
 V.mas=()=>`<h2>Vehículo</h2><label>Matrícula</label><input value="${esc(db.plate)}" onchange="db.plate=this.value.trim();save()">
 <h2>Formularios en blanco (A4)</h2>${[['turno','Control de turno'],['insp','Inspección del vehículo'],['niveles','Niveles de líquidos'],['desp','Registro de desperfectos'],['rep','Registro de reparaciones'],['mant','Mantenimiento']].map(([k,n])=>`<button class="bt x" onclick="blank('${k}')">${n}</button>`).join('')}
 <h2>Sincronización</h2>${sbOn()?'':'<div class="c y">No configurada: falta completar config.js con los datos de Supabase.</div>'}<label>Código de la empresa (el mismo en los 3 teléfonos)</label><input value="${esc(db.code)}" onchange="db.code=this.value.trim().replace(/[^\x21-\x7E]/g,'');save();sync()"><button class="bt b" onclick="sync()">Sincronizar ahora</button><small>${esc(sst||'')} · Pendientes de subir: ${Object.keys(db.dirty).length}. El registro de modificaciones queda solo en cada teléfono.</small>
-<h2>Copias de seguridad</h2><button class="bt b" onclick="expo()">Exportar copia (archivo)</button><label>Restaurar copia</label><input type=file accept=".json" onchange="impo(this)">
-<small>Al restaurar, los datos actuales se guardan antes en una copia interna de seguridad. Exporte copias con frecuencia: los datos viven en este teléfono.</small>
+${admBlock()}
 <h2>Modificaciones registradas</h2>${db.log.slice(-40).reverse().map(l=>`<div><small>${l.t.slice(0,16).replace('T',' ')} · ${esc(l.m)}</small></div>`).join('')}
 <h2>Sin conexión</h2><small>Funciona sin conexión después de la primera apertura con internet: formularios, inspección, fallas, historial, copias y PDF. Compartir por WhatsApp o correo depende de las apps del teléfono.</small>`;
-function expo(){dl(new Blob([JSON.stringify(db)],{type:'application/json'}),'respaldo-corsa-'+today()+'.json');lg('Copia exportada')}
+function expo(){const x={...db};delete x.admin;delete x.code;dl(new Blob([JSON.stringify(x)],{type:'application/json'}),'respaldo-corsa-'+today()+'.json');lg('Copia exportada')}
 function impo(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const n=JSON.parse(r.result);if(!Array.isArray(n.reports)||!Array.isArray(n.faults)||!Array.isArray(n.maint))throw 0;
-if(!confirm('Se reemplazarán los datos actuales por la copia ('+n.reports.length+' informes, '+n.faults.length+' fallas). ¿Continuar?'))return;localStorage.setItem('corsa_prev',JSON.stringify(db));db=Object.assign(db,n);db.reports.forEach(o=>{db.dirty['report_'+o.id]=1});db.faults.forEach(o=>{db.dirty['fault_'+o.id]=1});db.maint.forEach(o=>{db.dirty['maint_'+o.id]=1});save();sy();lg('Copia restaurada');render()}catch(e){alert('El archivo no es una copia válida.')}};r.readAsText(f)}
+if(!confirm('Se reemplazarán los datos actuales por la copia ('+n.reports.length+' informes, '+n.faults.length+' fallas). ¿Continuar?'))return;localStorage.setItem('corsa_prev',JSON.stringify(db));const ad=db.admin,cd=db.code;db=Object.assign(db,n);db.admin=ad;db.code=cd;db.reports.forEach(o=>{db.dirty['report_'+o.id]=1});db.faults.forEach(o=>{db.dirty['fault_'+o.id]=1});db.maint.forEach(o=>{db.dirty['maint_'+o.id]=1});save();sy();lg('Copia restaurada');render()}catch(e){alert('El archivo no es una copia válida.')}};r.readAsText(f)}
 // ---------- Finalizar turno ----------
 function fin(){const d=dr(),e=[];if(!d.drv)e.push('Falta el conductor');if(!d.hi)e.push('Falta la hora de inicio');if(!d.hf)d.hf=nowT();if(d.ki==='')e.push('Falta el km inicial');if(d.kf==='')e.push('Falta el km final');else if(+d.kf<+d.ki)e.push('El km final es menor que el inicial');
 if(e.length)return alert('Corrija antes de cerrar:\n- '+e.join('\n- '));
@@ -194,7 +199,7 @@ IT.filter(n=>it[n]=='des').forEach(n=>{if(!db.faults.some(f=>f.zona==n&&f.est!='
 const op=db.faults.filter(f=>f.est!='Verificada y cerrada'),r={id:nid(),ts:new Date().toISOString(),date:d.date,turno:d.turno,drv:d.drv,hi:d.hi,hf:d.hf,ki:d.ki,kf:d.kf,obs:d.obs,items:it,lv:d.lv,crit:crit(),openFaults:op.map(f=>({id:f.id,tipo:f.tipo,zona:f.zona,grav:f.grav,est:f.est,desc:f.desc,fecha:f.fecha})),pend:pend(),plate:db.plate};
 r.estado=estadoGen(it,d.lv,op);tc('report',r);db.reports.push(r);db.km=+d.kf;db.lastDrv=d.drv;db.draft=null;if(!save()){db.reports.pop();return}lg('Turno cerrado: '+r.date+' T'+r.turno+' ('+d.drv+')');
 modal(`<h2>Informe #${N(db.reports,r.id)} guardado</h2><p>Quedó en el historial. El PDF todavía <b>no se envió a nadie</b>: use el botón para elegir cómo compartirlo.</p><button class="bt r big" onclick="pdfR(${r.id},1)">COMPARTIR PDF</button><button class="bt x" onclick="pdfR(${r.id},0)">Descargar / imprimir PDF</button><button class="bt x" onclick="modal();go('inicio')">Cerrar</button>`)}
-async function pdfR(id,sh){const r=db.reports.find(x=>x.id==id);if(!jsPDF)return alert('No se cargó el generador de PDF. Abra la app una vez con internet.');const doc=mkPdf(r),b=doc.output('blob'),n='turno-'+r.date+'-T'+r.turno+'-'+r.drv.replace(/\W+/g,'_')+'.pdf';
+async function pdfR(id,sh){const r=db.reports.find(x=>x.id==id);if(!canS(r))return alert('No tiene permiso para compartir este informe.');if(!jsPDF)return alert('No se cargó el generador de PDF. Abra la app una vez con internet.');const doc=mkPdf(r),b=doc.output('blob'),n='turno-'+r.date+'-T'+r.turno+'-'+r.drv.replace(/\W+/g,'_')+'.pdf';
 if(sh){const f=new File([b],n,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Informe de turno Corsa'})}catch(e){}return}dl(b,n);alert('Este equipo no permite compartir directamente. Se descargó el PDF: adjúntelo en WhatsApp o correo.')}else dl(b,n)}
 const COL={ok:[46,125,50],obs:[190,130,0],des:[198,40,40],nr:[107,119,133]};
 function mkPdf(r){const doc=new jsPDF({unit:'mm',format:'a4'});let y=0;
