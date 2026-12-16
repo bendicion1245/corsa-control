@@ -26,8 +26,9 @@ button.bt.r{background:var(--r)}button.bt.b{background:var(--b)}button.bt.g{back
 #m{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9;overflow:auto;display:none}#m>div{background:#fff;margin:20px auto;max-width:560px;border-radius:12px;padding:16px;width:calc(100% - 24px)}
 small{color:#566}img.th{max-width:120px;border-radius:6px}
 </style></head><body>
-<header>Chevrolet Corsa · Control y mantenimiento</header><main id="v"></main><div id="m"></div>
+<header>Chevrolet Corsa · Control y mantenimiento<div id=ss style="font-weight:400;font-size:13px;color:#b9c3ce"></div></header><main id="v"></main><div id="m"></div>
 <nav id="nv"></nav>
+<script src="config.js"></script>
 <script>
 const {jsPDF}=window.jspdf||{};
 const IT=['Motor','Temperatura','Nivel de aceite','Nivel de refrigerante','Nivel de líquido de frenos','Frenos','Dirección','Neumáticos','Luces delanteras','Luces traseras','Luces de freno','Señaleros','Limpiaparabrisas','Bocina','Espejos','Puertas y cerraduras','Vidrios','Cinturones de seguridad','Estado interior','Estado exterior'];
@@ -43,16 +44,16 @@ const pad=n=>String(n).padStart(2,'0'),today=()=>{const d=new Date();return d.ge
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const shiftNow=()=>{const h=new Date().getHours();return h>=6&&h<14?1:h>=14&&h<22?2:3};
 let db;try{db=JSON.parse(localStorage.getItem('corsa'))}catch(e){}
-db=Object.assign({km:0,plate:'FRF 9429',lastDrv:'',reports:[],faults:[],maint:[],log:[],draft:null,seq:0,fseq:0,mseq:0},db||{});
+db=Object.assign({km:0,plate:'FRF 9429',lastDrv:'',reports:[],faults:[],maint:[],log:[],draft:null,dirty:{},lastPull:0,code:''},db||{});
 function save(){try{localStorage.setItem('corsa',JSON.stringify(db));return true}catch(e){alert('No se pudo guardar: el almacenamiento está lleno. Exporte una copia de seguridad (pestaña Más) y evite fotos pesadas.');return false}}
-function lg(m){db.log.push({t:new Date().toISOString(),m});save()}
+function lg(m){db.log.push({t:new Date().toISOString(),m});save();sy()}
 let tab='inicio',ff={tipo:'Desperfecto',grav:'Media'},hq='',fq='ab',mf={};
 const dr=()=>db.draft||(db.draft={drv:db.lastDrv,date:today(),turno:shiftNow(),hi:nowT(),hf:'',ki:db.km||'',kf:'',obs:'',items:{},lv:{}});
 const D=(k,v)=>{dr()[k]=v;save()};
 function crit(){const d=db.draft||{},i=d.items||{},l=d.lv||{},a=[];
 if(i['Frenos']=='des')a.push('Frenos con desperfecto');if(i['Nivel de líquido de frenos']=='des'||l.fren=='bajo')a.push('Líquido de frenos bajo');
 if(i['Temperatura']=='des')a.push('Posible sobrecalentamiento');if(l.ref=='bajo'||i['Nivel de refrigerante']=='des')a.push('Refrigerante bajo o con pérdida');
-db.faults.filter(f=>f.grav=='Crítica'&&f.est!='Verificada y cerrada').forEach(f=>a.push('Falla crítica abierta #'+f.id+' ('+f.zona+')'));return a}
+db.faults.filter(f=>f.grav=='Crítica'&&f.est!='Verificada y cerrada').forEach(f=>a.push('Falla crítica abierta #'+N(db.faults,f.id)+' ('+f.zona+')'));return a}
 function pend(){const o=[],by={};db.maint.forEach(m=>{by[m.tipo]=m});Object.values(by).forEach(m=>{if((m.pk&&db.km>=+m.pk)||(m.pf&&m.pf<=today()))o.push(m.tipo+(m.pk?' (km '+m.pk+')':'')+(m.pf?' ('+m.pf+')':''))});return o}
 function estadoGen(it,lv,op){if(crit().length)return'NO CIRCULAR: requiere revisión de personal competente';const v=Object.values(it);if(v.includes('des')||op.length)return'Con desperfectos o averías abiertas';if(v.includes('obs')||v.includes('nr'))return'Con observaciones o elementos sin revisar';return'Correcto'}
 const dl=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
@@ -91,6 +92,36 @@ return '<div class=st>'+[['izq','Izquierdo'],['fte','Frente'],['der','Derecho'],
 const pz=n=>{ff.zona=n;render()};
 function lvSvg(k,v){const y={bajo:100,ok:62,alto:22}[v],s=k=='aceite',x=s?30:10,w=s?12:52,col={aceite:'#b8860b',ref:'#2e9d4a',fren:'#e08a00'}[k];
 return `<svg viewBox="0 0 110 130" width="90"><rect x="${x}" y="8" width="${w}" height="112" rx="${s?5:8}" fill="#fff" stroke="#5b6672" stroke-width="2"/>${y?`<rect x="${x+2}" y="${y}" width="${w-4}" height="${118-y}" fill="${col}" opacity=".75"/>`:''}<path d="M${x-6} 38H${x+w+6}M${x-6} 84H${x+w+6}" stroke="#c62828" stroke-dasharray="3 2"/><text x="72" y="41">MAX</text><text x="72" y="87">MIN</text></svg>`}
+const SBC=window.SB||{},SB_URL=SBC.url||'',SB_KEY=SBC.key||'';
+const nid=(()=>{let l=0;return()=>l=Math.max(l+1,Date.now())})();
+const tc=(k,o)=>{o.u=Date.now();db.dirty[k+'_'+o.id]=1};
+const N=(a,id)=>a.slice().sort((x,y)=>x.id-y.id).findIndex(x=>x.id==id)+1;
+const pf_=o=>{tc('fault',o);db.faults.push(o)};
+const KA=()=>({fault:db.faults,maint:db.maint,report:db.reports});
+(()=>{const m={};db.faults.forEach(f=>{if(f.id<1e11){const n=nid();m[f.id]=n;f.id=n;tc('fault',f)}});db.reports.forEach(r=>{if(r.id<1e11){r.id=nid();tc('report',r)}(r.openFaults||[]).forEach(o=>{if(m[o.id])o.id=m[o.id]})});db.maint.forEach(x=>{if(x.id<1e11){x.id=nid();tc('maint',x)}});save()})();
+let sst='',sbusy=false,stm;
+const sbOn=()=>SB_URL&&SB_KEY;
+const hd_=()=>({apikey:SB_KEY,...(SB_KEY.startsWith('eyJ')?{Authorization:'Bearer '+SB_KEY}:{}),'Content-Type':'application/json','x-corsa-code':db.code||''});
+function hdr(){const e=document.getElementById('ss');if(e)e.textContent=!sbOn()?'Sin sincronización (no configurada)':sst||'Sincronizando…'}
+function sy(){if(!sbOn())return;clearTimeout(stm);stm=setTimeout(sync,700)}
+async function sync(){
+if(!sbOn()){sst='';return hdr()}
+if(!db.code){sst='Falta el código de la empresa (pestaña Más)';return hdr()}
+if(sbusy)return;sbusy=true;
+try{const A=KA();let ch=0,cur=Math.max(0,(db.lastPull||0)-120000),mx=db.lastPull||0;
+for(;;){const r=await fetch(SB_URL+'/rest/v1/corsa_records?select=id,kind,data,u&order=u.asc&limit=500&u=gte.'+cur,{headers:hd_()});if(!r.ok)throw new Error('descarga '+r.status);const L=await r.json();
+L.forEach(x=>{const a=A[x.kind];if(!a||!x.data)return;const i=a.findIndex(y=>y.id==x.data.id);if(i<0){a.push(x.data);ch++}else if((a[i].u||0)<x.u){a[i]=x.data;delete db.dirty[x.id];ch++}mx=Math.max(mx,x.u)});
+if(L.length<500)break;cur=L[L.length-1].u}
+db.lastPull=mx;
+const rows=[];Object.keys(db.dirty).forEach(k=>{const p=k.indexOf('_'),kind=k.slice(0,p),o=A[kind]&&A[kind].find(y=>String(y.id)==k.slice(p+1));if(o)rows.push({id:k,kind,data:o,u:o.u||0});else delete db.dirty[k]});
+if(rows.length){const r=await fetch(SB_URL+'/rest/v1/corsa_records?on_conflict=id',{method:'POST',headers:{...hd_(),Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});if(!r.ok)throw new Error('subida '+r.status);rows.forEach(w=>{if((w.data.u||0)==w.u)delete db.dirty[w.id]})}
+const lr=db.reports.slice().sort((a,b)=>a.id-b.id).pop();if(lr&&lr.kf!==''&&!isNaN(+lr.kf)){const o=db.km;db.km=+lr.kf;if(db.draft&&db.draft.ki==o&&db.draft.kf==='')db.draft.ki=db.km}
+save();sst='Sincronizado '+nowT()+(ch?' · '+ch+' novedad'+(ch>1?'es':''):'');
+if(ch&&document.getElementById('m').style.display!='block'&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))render()
+}catch(e){sst='Sin sincronizar ('+(navigator.onLine?e.message:'sin conexión')+') · pendientes: '+Object.keys(db.dirty).length}
+finally{sbusy=false;hdr()}}
+const prevCard=()=>{const lr=db.reports.slice().sort((a,b)=>a.id-b.id).pop(),op=db.faults.filter(f=>f.est!='Verificada y cerrada');if(!lr)return'';
+return '<div class="c '+(op.length?'r':'g')+'"><b>Lo que dejó el turno anterior</b><br>'+lr.date+' · '+SH[lr.turno][0]+' · '+esc(lr.drv)+'<br>Km final: '+esc(lr.kf)+' · '+esc(lr.estado)+(lr.obs?'<br>Observaciones: '+esc(lr.obs):'')+op.map(f=>'<br>• '+esc(f.zona)+' ('+f.est+'): '+esc(f.desc)).join('')+'</div>'};
 // ---------- Vistas ----------
 const V={};
 V.inicio=()=>{const op=db.faults.filter(f=>f.est!='Verificada y cerrada'),pd=pend(),lr=db.reports[db.reports.length-1],c=crit();let col='n',t='Sin controles';
@@ -101,7 +132,7 @@ const s=shiftNow();return `<div class="hero ${col}"><small style="color:inherit"
 <div class=k style="border-left:6px solid var(--r)"><small>Averías/desperfectos abiertos</small><b>${op.length}</b></div></div>
 <div class="c ${pd.length?'b':'g'}"><b>Trabajos pendientes: ${pd.length}</b>${pd.map(p=>'<div>'+esc(p)+'</div>').join('')}</div>
 <button class="bt big g" onclick="go('turno')">Control del turno</button><button class="bt big r" onclick="go('fallas')">Registrar desperfecto o avería</button><button class="bt big b" onclick="go('mant')">Mantenimiento</button><button class="bt x" onclick="go('hist')">Historial</button>`};
-V.turno=()=>{const d=dr();return `<h2>Datos del turno</h2><label>Conductor</label><input value="${esc(d.drv)}" onchange="D('drv',this.value.trim())">
+V.turno=()=>{const d=dr();return `${prevCard()}<h2>Datos del turno</h2><label>Conductor</label><input value="${esc(d.drv)}" onchange="D('drv',this.value.trim())">
 <label>Fecha</label><input type=date value="${d.date}" onchange="D('date',this.value)"><label>Turno</label><select onchange="D('turno',+this.value)">${[1,2,3].map(n=>`<option value=${n} ${d.turno==n?'selected':''}>${SH[n][0]} (${SH[n][1]})</option>`).join('')}</select>
 <div class=grid><div><label>Hora inicio</label><input type=time value="${d.hi}" onchange="D('hi',this.value)"></div><div><label>Hora fin</label><input type=time value="${d.hf}" onchange="D('hf',this.value)"></div>
 <div><label>Km inicial</label><input type=number inputmode=numeric value="${d.ki}" onchange="D('ki',this.value)"></div><div><label>Km final</label><input type=number inputmode=numeric value="${d.kf}" onchange="D('kf',this.value)"></div></div>
@@ -120,36 +151,37 @@ return `<h2>Marcar dónde está el daño</h2>${carSvg()}<small>Elija la vista y 
 <label>Kilometraje</label><input type=number inputmode=numeric value="${ff.km??(db.km||'')}" onchange="ff.km=this.value"><label>Foto (opcional)</label><input type=file accept="image/*" onchange="ph(this,u=>{ff.foto=u;render()})">${ff.foto?'<img class=th src="'+ff.foto+'">':''}
 <button class="bt r" onclick="addF()">Guardar registro</button>
 <h2>Historial de fallas</h2><select onchange="fq=this.value;render()"><option value=ab ${fq=='ab'?'selected':''}>Abiertas (sin verificar)</option><option value=ce ${fq=='ce'?'selected':''}>Reparadas y cerradas</option><option value=all ${fq=='all'?'selected':''}>Todas</option></select>
-${fl.map(f=>`<div class="c ${ESC[f.est]}"><b>#${f.id} ${esc(f.tipo)} · ${esc(f.zona)}</b> <span class="tag ${ESC[f.est]}">${f.est}</span> <span class=tag>${f.grav}</span><div>${esc(f.desc)}</div><small>${f.fecha} ${f.hora} · ${esc(f.drv)} · ${SH[f.turno][0]} · km ${esc(f.km)}</small>${f.foto?'<br><img class=th src="'+f.foto+'">':''}
+${fl.map(f=>`<div class="c ${ESC[f.est]}"><b>#${N(db.faults,f.id)} ${esc(f.tipo)} · ${esc(f.zona)}</b> <span class="tag ${ESC[f.est]}">${f.est}</span> <span class=tag>${f.grav}</span><div>${esc(f.desc)}</div><small>${f.fecha} ${f.hora} · ${esc(f.drv)} · ${SH[f.turno][0]} · km ${esc(f.km)}</small>${f.foto?'<br><img class=th src="'+f.foto+'">':''}
 ${f.rep?`<div class="c g"><b>Reparación</b> ${f.rep.fecha} · km ${esc(f.rep.km)}<br>${esc(f.rep.trabajo)}<br><small>Repuesto: ${esc(f.rep.rep||'-')} · Responsable: ${esc(f.rep.resp)}${f.rep.obs?' · '+esc(f.rep.obs):''}${f.ver?' · Verificada por '+esc(f.ver.por)+' el '+f.ver.fecha:''}</small></div>`:''}
 ${f.est=='Abierta'||f.est=='Pendiente de reparación'||f.est=='En reparación'?`<select onchange="setE(${f.id},this.value)">${opt(ES.slice(0,3),f.est)}</select><button class="bt b" onclick="repM(${f.id})">Registrar reparación</button>`:''}${f.est=='Reparada'?`<button class="bt g" onclick="verM(${f.id})">Verificar y cerrar</button>`:''}</div>`).join('')||'<p>No hay registros.</p>'}`};
 function addF(){if(!ff.zona||!(ff.desc||'').trim()||!(ff.drv??db.lastDrv)||!(ff.km??db.km))return alert('Complete zona, descripción, conductor y kilometraje.');
-const f={id:++db.fseq,fecha:today(),hora:nowT(),drv:ff.drv??db.lastDrv,turno:shiftNow(),km:ff.km??db.km,tipo:ff.tipo,zona:ff.zona,grav:ff.grav,desc:ff.desc.trim(),foto:ff.foto||null,est:'Abierta',rep:null};
-db.faults.push(f);db.lastDrv=f.drv;if(!save()){db.faults.pop();db.fseq--;return}lg('Registrada falla #'+f.id+' '+f.zona);ff={tipo:'Desperfecto',grav:'Media'};render()}
-function setE(id,e){const f=db.faults.find(x=>x.id==id);lg('Falla #'+id+': '+f.est+' -> '+e);f.est=e;save();render()}
-function repM(id){modal(`<h2>Reparación de la falla #${id}</h2><label>Fecha</label><input id=r1 type=date value="${today()}"><label>Trabajo realizado *</label><textarea id=r2 rows=3></textarea><label>Repuesto utilizado</label><input id=r3><label>Responsable *</label><input id=r4><label>Kilometraje *</label><input id=r5 type=number value="${db.km||''}"><label>Observaciones</label><input id=r6>
+const f={id:nid(),fecha:today(),hora:nowT(),drv:ff.drv??db.lastDrv,turno:shiftNow(),km:ff.km??db.km,tipo:ff.tipo,zona:ff.zona,grav:ff.grav,desc:ff.desc.trim(),foto:ff.foto||null,est:'Abierta',rep:null};
+tc('fault',f);db.faults.push(f);db.lastDrv=f.drv;if(!save()){db.faults.pop();return}lg('Registrada falla: '+f.zona);ff={tipo:'Desperfecto',grav:'Media'};render()}
+function setE(id,e){const f=db.faults.find(x=>x.id==id);lg('Falla N°'+N(db.faults,id)+': '+f.est+' -> '+e);f.est=e;tc('fault',f);save();render()}
+function repM(id){modal(`<h2>Reparación de la falla N° ${N(db.faults,id)}</h2><label>Fecha</label><input id=r1 type=date value="${today()}"><label>Trabajo realizado *</label><textarea id=r2 rows=3></textarea><label>Repuesto utilizado</label><input id=r3><label>Responsable *</label><input id=r4><label>Kilometraje *</label><input id=r5 type=number value="${db.km||''}"><label>Observaciones</label><input id=r6>
 <button class="bt g" onclick="repS(${id})">Guardar reparación</button><button class="bt x" onclick="modal()">Cancelar</button>`)}
 function repS(id){const g=i=>document.getElementById('r'+i).value.trim();if(!g(2)||!g(4)||!g(5))return alert('Indique el trabajo realizado, el responsable y el kilometraje.');
-const f=db.faults.find(x=>x.id==id);f.rep={fecha:g(1),trabajo:g(2),rep:g(3),resp:g(4),km:g(5),obs:g(6)};f.est='Reparada';lg('Falla #'+id+' reparada por '+g(4));modal();render()}
-function verM(id){modal(`<h2>Verificar falla #${id}</h2><p>Confirme que revisó la reparación. La falla quedará cerrada, pero su registro se conserva.</p><label>Verificado por *</label><input id=v1><button class="bt g" onclick="verS(${id})">Verificar y cerrar</button><button class="bt x" onclick="modal()">Cancelar</button>`)}
-function verS(id){const p=document.getElementById('v1').value.trim();if(!p)return alert('Indique quién verifica.');const f=db.faults.find(x=>x.id==id);f.ver={por:p,fecha:today()};f.est='Verificada y cerrada';lg('Falla #'+id+' verificada por '+p);modal();render()}
+const f=db.faults.find(x=>x.id==id);f.rep={fecha:g(1),trabajo:g(2),rep:g(3),resp:g(4),km:g(5),obs:g(6)};f.est='Reparada';tc('fault',f);lg('Falla N°'+N(db.faults,id)+' reparada por '+g(4));modal();render()}
+function verM(id){modal(`<h2>Verificar falla N° ${N(db.faults,id)}</h2><p>Confirme que revisó la reparación. La falla quedará cerrada, pero su registro se conserva.</p><label>Verificado por *</label><input id=v1><button class="bt g" onclick="verS(${id})">Verificar y cerrar</button><button class="bt x" onclick="modal()">Cancelar</button>`)}
+function verS(id){const p=document.getElementById('v1').value.trim();if(!p)return alert('Indique quién verifica.');const f=db.faults.find(x=>x.id==id);f.ver={por:p,fecha:today()};f.est='Verificada y cerrada';tc('fault',f);lg('Falla N°'+N(db.faults,id)+' verificada por '+p);modal();render()}
 V.mant=()=>{const pd=pend();return `<h2>Pendientes</h2>${pd.map(p=>`<div class="c b">${esc(p)}</div>`).join('')||'<div class="c g">Sin vencimientos.</div>'}<small>Los vencimientos solo se muestran; no se ejecuta ninguna acción automática.</small>
 <h2>Registrar trabajo</h2><label>Tipo</label><select onchange="mf.tipo=this.value">${opt(MT,mf.tipo)}</select><label>Fecha</label><input type=date value="${mf.fecha||today()}" onchange="mf.fecha=this.value"><label>Kilometraje</label><input type=number inputmode=numeric value="${mf.km??(db.km||'')}" onchange="mf.km=this.value">
 <label>Descripción</label><textarea rows=2 onchange="mf.desc=this.value">${esc(mf.desc)}</textarea><div class=grid><div><label>Próximo (km)</label><input type=number inputmode=numeric value="${mf.pk||''}" onchange="mf.pk=this.value"></div><div><label>Próximo (fecha)</label><input type=date value="${mf.pf||''}" onchange="mf.pf=this.value"></div></div>
 <button class="bt b" onclick="addM()">Guardar mantenimiento</button><h2>Historial</h2>${db.maint.slice().reverse().map(m=>`<div class="c b"><b>${esc(m.tipo)}</b> · ${m.fecha} · km ${esc(m.km)}<div>${esc(m.desc)}</div><small>Próximo: ${m.pk?'km '+esc(m.pk):''} ${esc(m.pf||'')}</small></div>`).join('')||'<p>Sin registros.</p>'}`};
 function addM(){const t=mf.tipo||MT[0];if(!(mf.km??db.km)||!(mf.desc||'').trim())return alert('Indique kilometraje y descripción.');
-db.maint.push({id:++db.mseq,tipo:t,fecha:mf.fecha||today(),km:mf.km??db.km,desc:mf.desc.trim(),pk:mf.pk||'',pf:mf.pf||''});lg('Mantenimiento: '+t);mf={};render()}
+const mo={id:nid(),tipo:t,fecha:mf.fecha||today(),km:mf.km??db.km,desc:mf.desc.trim(),pk:mf.pk||'',pf:mf.pf||''};tc('maint',mo);db.maint.push(mo);lg('Mantenimiento: '+t);mf={};render()}
 V.hist=()=>{const q=hq.toLowerCase(),L=db.reports.filter(r=>!q||JSON.stringify([r.date,r.drv,SH[r.turno],r.ki,r.kf,r.estado,r.openFaults.map(f=>f.zona+f.desc),r.obs]).toLowerCase().includes(q)).reverse();
-return `<h2>Informes de turno</h2><input placeholder="Buscar fecha, conductor, turno, km, falla…" value="${esc(hq)}" onchange="hq=this.value;render()">${L.map(r=>`<div class="c ${r.estado=='Correcto'?'g':r.openFaults.length||r.crit.length?'r':'y'}"><b>#${r.id} · ${r.date} · ${SH[r.turno][0]}</b><br>${esc(r.drv)} · km ${esc(r.ki)} a ${esc(r.kf)}<br><small>${esc(r.estado)}</small><button class="bt x" onclick="pdfR(${r.id},0)">Descargar PDF</button><button class="bt b" onclick="pdfR(${r.id},1)">COMPARTIR PDF</button></div>`).join('')||'<p>No hay informes.</p>'}`};
+return `<h2>Informes de turno</h2><input placeholder="Buscar fecha, conductor, turno, km, falla…" value="${esc(hq)}" onchange="hq=this.value;render()">${L.map(r=>`<div class="c ${r.estado=='Correcto'?'g':r.openFaults.length||r.crit.length?'r':'y'}"><b>#${N(db.reports,r.id)} · ${r.date} · ${SH[r.turno][0]}</b><br>${esc(r.drv)} · km ${esc(r.ki)} a ${esc(r.kf)}<br><small>${esc(r.estado)}</small><button class="bt x" onclick="pdfR(${r.id},0)">Descargar PDF</button><button class="bt b" onclick="pdfR(${r.id},1)">COMPARTIR PDF</button></div>`).join('')||'<p>No hay informes.</p>'}`};
 V.mas=()=>`<h2>Vehículo</h2><label>Matrícula</label><input value="${esc(db.plate)}" onchange="db.plate=this.value.trim();save()">
 <h2>Formularios en blanco (A4)</h2>${[['turno','Control de turno'],['insp','Inspección del vehículo'],['niveles','Niveles de líquidos'],['desp','Registro de desperfectos'],['rep','Registro de reparaciones'],['mant','Mantenimiento']].map(([k,n])=>`<button class="bt x" onclick="blank('${k}')">${n}</button>`).join('')}
+<h2>Sincronización</h2>${sbOn()?'':'<div class="c y">No configurada: falta completar config.js con los datos de Supabase.</div>'}<label>Código de la empresa (el mismo en los 3 teléfonos)</label><input value="${esc(db.code)}" onchange="db.code=this.value.trim().replace(/[^\x21-\x7E]/g,'');save();sync()"><button class="bt b" onclick="sync()">Sincronizar ahora</button><small>${esc(sst||'')} · Pendientes de subir: ${Object.keys(db.dirty).length}. El registro de modificaciones queda solo en cada teléfono.</small>
 <h2>Copias de seguridad</h2><button class="bt b" onclick="expo()">Exportar copia (archivo)</button><label>Restaurar copia</label><input type=file accept=".json" onchange="impo(this)">
 <small>Al restaurar, los datos actuales se guardan antes en una copia interna de seguridad. Exporte copias con frecuencia: los datos viven en este teléfono.</small>
 <h2>Modificaciones registradas</h2>${db.log.slice(-40).reverse().map(l=>`<div><small>${l.t.slice(0,16).replace('T',' ')} · ${esc(l.m)}</small></div>`).join('')}
 <h2>Sin conexión</h2><small>Funciona sin conexión después de la primera apertura con internet: formularios, inspección, fallas, historial, copias y PDF. Compartir por WhatsApp o correo depende de las apps del teléfono.</small>`;
 function expo(){dl(new Blob([JSON.stringify(db)],{type:'application/json'}),'respaldo-corsa-'+today()+'.json');lg('Copia exportada')}
 function impo(i){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const n=JSON.parse(r.result);if(!Array.isArray(n.reports)||!Array.isArray(n.faults)||!Array.isArray(n.maint))throw 0;
-if(!confirm('Se reemplazarán los datos actuales por la copia ('+n.reports.length+' informes, '+n.faults.length+' fallas). ¿Continuar?'))return;localStorage.setItem('corsa_prev',JSON.stringify(db));db=Object.assign(db,n);save();lg('Copia restaurada');render()}catch(e){alert('El archivo no es una copia válida.')}};r.readAsText(f)}
+if(!confirm('Se reemplazarán los datos actuales por la copia ('+n.reports.length+' informes, '+n.faults.length+' fallas). ¿Continuar?'))return;localStorage.setItem('corsa_prev',JSON.stringify(db));db=Object.assign(db,n);db.reports.forEach(o=>{db.dirty['report_'+o.id]=1});db.faults.forEach(o=>{db.dirty['fault_'+o.id]=1});db.maint.forEach(o=>{db.dirty['maint_'+o.id]=1});save();sy();lg('Copia restaurada');render()}catch(e){alert('El archivo no es una copia válida.')}};r.readAsText(f)}
 // ---------- Finalizar turno ----------
 function fin(){const d=dr(),e=[];if(!d.drv)e.push('Falta el conductor');if(!d.hi)e.push('Falta la hora de inicio');if(!d.hf)d.hf=nowT();if(d.ki==='')e.push('Falta el km inicial');if(d.kf==='')e.push('Falta el km final');else if(+d.kf<+d.ki)e.push('El km final es menor que el inicial');
 if(e.length)return alert('Corrija antes de cerrar:\n- '+e.join('\n- '));
@@ -158,10 +190,10 @@ modal(`<h2>Revise el informe</h2><p><b>${esc(d.drv)}</b> · ${d.date} · ${SH[d.
 <p>Correctos: ${IT.filter(n=>d.items[n]=='ok').length} · Observaciones: ${IT.filter(n=>d.items[n]=='obs').length} · Desperfectos: ${IT.filter(n=>d.items[n]=='des').length} · <b>Sin revisar: ${nr.length}</b></p>${nr.length?'<div class="c y">Hay elementos sin revisar. Figurarán como "No revisado" en el PDF.</div>':''}
 <button class="bt r" onclick="cierre()">Confirmar y generar PDF</button><button class="bt x" onclick="modal()">Volver a corregir</button>`)}
 function cierre(){const d=dr(),it={};IT.forEach(n=>it[n]=d.items[n]||'nr');
-IT.filter(n=>it[n]=='des').forEach(n=>{if(!db.faults.some(f=>f.zona==n&&f.est!='Verificada y cerrada'&&f.desc.startsWith('Detectado en inspección')))db.faults.push({id:++db.fseq,fecha:d.date,hora:d.hf,drv:d.drv,turno:d.turno,km:d.kf,tipo:'Desperfecto',zona:n,grav:CRI.includes(n)||/Nivel de (aceite|refrigerante|líquido)/.test(n)?'Crítica':'Media',desc:'Detectado en inspección: '+n,foto:null,est:'Abierta',rep:null})});
-const op=db.faults.filter(f=>f.est!='Verificada y cerrada'),r={id:++db.seq,ts:new Date().toISOString(),date:d.date,turno:d.turno,drv:d.drv,hi:d.hi,hf:d.hf,ki:d.ki,kf:d.kf,obs:d.obs,items:it,lv:d.lv,crit:crit(),openFaults:op.map(f=>({id:f.id,tipo:f.tipo,zona:f.zona,grav:f.grav,est:f.est,desc:f.desc,fecha:f.fecha})),pend:pend(),plate:db.plate};
-r.estado=estadoGen(it,d.lv,op);db.reports.push(r);db.km=+d.kf;db.lastDrv=d.drv;db.draft=null;if(!save()){db.reports.pop();return}lg('Turno cerrado #'+r.id+' ('+d.drv+')');
-modal(`<h2>Informe #${r.id} guardado</h2><p>Quedó en el historial. El PDF todavía <b>no se envió a nadie</b>: use el botón para elegir cómo compartirlo.</p><button class="bt r big" onclick="pdfR(${r.id},1)">COMPARTIR PDF</button><button class="bt x" onclick="pdfR(${r.id},0)">Descargar / imprimir PDF</button><button class="bt x" onclick="modal();go('inicio')">Cerrar</button>`)}
+IT.filter(n=>it[n]=='des').forEach(n=>{if(!db.faults.some(f=>f.zona==n&&f.est!='Verificada y cerrada'&&f.desc.startsWith('Detectado en inspección')))pf_({id:nid(),fecha:d.date,hora:d.hf,drv:d.drv,turno:d.turno,km:d.kf,tipo:'Desperfecto',zona:n,grav:CRI.includes(n)||/Nivel de (aceite|refrigerante|líquido)/.test(n)?'Crítica':'Media',desc:'Detectado en inspección: '+n,foto:null,est:'Abierta',rep:null})});
+const op=db.faults.filter(f=>f.est!='Verificada y cerrada'),r={id:nid(),ts:new Date().toISOString(),date:d.date,turno:d.turno,drv:d.drv,hi:d.hi,hf:d.hf,ki:d.ki,kf:d.kf,obs:d.obs,items:it,lv:d.lv,crit:crit(),openFaults:op.map(f=>({id:f.id,tipo:f.tipo,zona:f.zona,grav:f.grav,est:f.est,desc:f.desc,fecha:f.fecha})),pend:pend(),plate:db.plate};
+r.estado=estadoGen(it,d.lv,op);tc('report',r);db.reports.push(r);db.km=+d.kf;db.lastDrv=d.drv;db.draft=null;if(!save()){db.reports.pop();return}lg('Turno cerrado: '+r.date+' T'+r.turno+' ('+d.drv+')');
+modal(`<h2>Informe #${N(db.reports,r.id)} guardado</h2><p>Quedó en el historial. El PDF todavía <b>no se envió a nadie</b>: use el botón para elegir cómo compartirlo.</p><button class="bt r big" onclick="pdfR(${r.id},1)">COMPARTIR PDF</button><button class="bt x" onclick="pdfR(${r.id},0)">Descargar / imprimir PDF</button><button class="bt x" onclick="modal();go('inicio')">Cerrar</button>`)}
 async function pdfR(id,sh){const r=db.reports.find(x=>x.id==id);if(!jsPDF)return alert('No se cargó el generador de PDF. Abra la app una vez con internet.');const doc=mkPdf(r),b=doc.output('blob'),n='turno-'+r.date+'-T'+r.turno+'-'+r.drv.replace(/\W+/g,'_')+'.pdf';
 if(sh){const f=new File([b],n,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Informe de turno Corsa'})}catch(e){}return}dl(b,n);alert('Este equipo no permite compartir directamente. Se descargó el PDF: adjúntelo en WhatsApp o correo.')}else dl(b,n)}
 const COL={ok:[46,125,50],obs:[190,130,0],des:[198,40,40],nr:[107,119,133]};
@@ -173,11 +205,11 @@ ck(10);const bad=r.estado!='Correcto';doc.setFont('helvetica','bold');doc.setTex
 if(r.crit.length){r.crit.forEach(c=>T('! '+c,1));T('El vehículo no debe circular hasta ser revisado por personal competente.',1)}
 y+=2;H('Niveles de líquidos');LV.forEach(([k,n])=>T(n+': '+({bajo:'BAJO el mínimo',ok:'Correcto',alto:'Sobre el máximo'}[r.lv[k]]||'No revisado')));
 y+=2;H('Inspección');IT.forEach(n=>{const s=r.items[n];ck(5);doc.setFont('helvetica','normal');doc.setTextColor(0);doc.text(n,12,y);doc.setTextColor(...COL[s]);doc.setFont('helvetica','bold');doc.text(ST[s][0],110,y);y+=5});doc.setTextColor(0);
-y+=2;H('Desperfectos y averías abiertas');if(!r.openFaults.length)T('Ninguna registrada.');r.openFaults.forEach(f=>T('#'+f.id+' '+f.tipo+' · '+f.zona+' · '+f.grav+' · '+f.est+': '+f.desc));
-const ph=r.openFaults.map(f=>db.faults.find(x=>x.id==f.id)).filter(f=>f&&f.foto).slice(0,6);if(ph.length){y+=2;H('Fotografías');let x=10;ph.forEach(f=>{if(x>150){x=10;y+=38}ck(40);try{doc.addImage(f.foto,'JPEG',x,y,45,34)}catch(e){}doc.setFontSize(8);doc.text('#'+f.id+' '+f.zona,x,y+37);x+=48});y+=42}
+y+=2;H('Desperfectos y averías abiertas');if(!r.openFaults.length)T('Ninguna registrada.');r.openFaults.forEach(f=>T('#'+N(db.faults,f.id)+' '+f.tipo+' · '+f.zona+' · '+f.grav+' · '+f.est+': '+f.desc));
+const ph=r.openFaults.map(f=>db.faults.find(x=>x.id==f.id)).filter(f=>f&&f.foto).slice(0,6);if(ph.length){y+=2;H('Fotografías');let x=10;ph.forEach(f=>{if(x>150){x=10;y+=38}ck(40);try{doc.addImage(f.foto,'JPEG',x,y,45,34)}catch(e){}doc.setFontSize(8);doc.text('#'+N(db.faults,f.id)+' '+f.zona,x,y+37);x+=48});y+=42}
 y+=2;H('Trabajos pendientes');if(!r.pend.length)T('Ninguno vencido.');r.pend.forEach(p=>T('- '+p));
 y+=2;H('Observaciones');T(r.obs||'Sin observaciones.');y+=12;ck(20);doc.line(10,y,90,y);doc.text('Firma: '+r.drv,10,y+5);
-const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(100);doc.text('Documento de control y mantenimiento. No certifica el estado mecánico del vehículo. Informe #'+r.id+' · pág. '+i+'/'+n,10,291)}return doc}
+const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(100);doc.text('Documento de control y mantenimiento. No certifica el estado mecánico del vehículo. Informe #'+N(db.reports,r.id)+' · pág. '+i+'/'+n,10,291)}return doc}
 // ---------- Formularios en blanco ----------
 function blank(k){if(!jsPDF)return alert('Abra la app una vez con internet para cargar el generador de PDF.');const L=['desp','rep','mant'].includes(k),doc=new jsPDF({orientation:L?'landscape':'portrait',unit:'mm',format:'a4'}),W=L?297:210,Hh=L?210:297,TT={turno:'CONTROL DE TURNO',insp:'INSPECCIÓN DEL VEHÍCULO',niveles:'NIVELES DE LÍQUIDOS',desp:'REGISTRO DE DESPERFECTOS',rep:'REGISTRO DE REPARACIONES',mant:'MANTENIMIENTO'}[k];let y;
 const hd=()=>{doc.setFillColor(31,42,55);doc.rect(0,0,W,16,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('CHEVROLET CORSA · '+TT,8,11);doc.setTextColor(0);y=24};
@@ -195,7 +227,7 @@ doc.setFontSize(8);doc.setTextColor(100);doc.text('Formulario en blanco para uso
 // ---------- Navegación ----------
 const TABS=[['inicio','Inicio'],['turno','Turno'],['fallas','Fallas'],['mant','Mant.'],['hist','Historial'],['mas','Más']];
 const go=t=>{tab=t;render();scrollTo(0,0)};
-function render(){const c=crit(),b=c.length?`<div class=alert>NO CIRCULAR hasta ser revisado por personal competente<br>${c.map(esc).join('<br>')}</div>`:'';
+function render(){hdr();const c=crit(),b=c.length?`<div class=alert>NO CIRCULAR hasta ser revisado por personal competente<br>${c.map(esc).join('<br>')}</div>`:'';
 document.getElementById('v').innerHTML=b+V[tab]();document.getElementById('nv').innerHTML=TABS.map(([k,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${n}</button>`).join('')}
-render();if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();sync();addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});setInterval(()=>{if(!document.hidden)sync()},60000);if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
